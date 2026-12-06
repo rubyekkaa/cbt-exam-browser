@@ -2,7 +2,11 @@ package com.smkn19jkt.cbtbrowser
 
 import android.annotation.SuppressLint
 import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Bundle
@@ -37,14 +41,47 @@ class ExamActivity : AppCompatActivity() {
         private const val ZOOM_STEP = 10
         private const val MIN_ZOOM = 50
         private const val MAX_ZOOM = 200
+
+        // Dedicated store for violation/penalty state. Kept separate from "cbt_prefs"
+        // so it can be excluded from Android Auto Backup (see res/xml/backup_rules.xml)
+        // and reset independently on exam submit.
+        const val VIOLATION_PREFS = "cbt_violations"
+        const val KEY_PENALTY_COUNT = "penalty_count"
     }
 
     private lateinit var binding: ActivityExamBinding
+    private lateinit var violationPrefs: SharedPreferences
+    private lateinit var prefs: SharedPreferences
     private var currentZoom = 100
     private var exitPin = ""
     private val handler = Handler(Looper.getMainLooper())
     private var isLocked = true
     private var penaltyCount = 0
+
+    // Configurable violation detection (read from "cbt_prefs" in onCreate).
+    private var detectHeadset = true
+    private var countChargingAsViolation = false
+
+    // Headset plug / charging (powerbank) detection receiver.
+    private val hardwareReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_HEADSET_PLUG -> {
+                    // state: 0 = unplugged, 1 = plugged
+                    val plugged = intent.getIntExtra("state", 0) == 1
+                    if (plugged && detectHeadset) {
+                        registerViolation("Headset terdeteksi")
+                    }
+                }
+                Intent.ACTION_POWER_CONNECTED -> {
+                    // Charging / powerbank. Only counts if explicitly enabled.
+                    if (countChargingAsViolation) {
+                        registerViolation("Perangkat charging/powerbank terdeteksi")
+                    }
+                }
+            }
+        }
+    }
 
     private val timeUpdateRunnable = object : Runnable {
         override fun run() {
@@ -75,6 +112,20 @@ class ExamActivity : AppCompatActivity() {
         val useCustomUserAgent = intent.getBooleanExtra(EXTRA_CUSTOM_USER_AGENT, true)
         exitPin = intent.getStringExtra(EXTRA_EXIT_PIN) ?: ""
 
+        prefs = getSharedPreferences("cbt_prefs", Context.MODE_PRIVATE)
+        violationPrefs = getSharedPreferences(VIOLATION_PREFS, Context.MODE_PRIVATE)
+
+        // Read configurable violation-detection toggles.
+        // Default: headset detection ON, charging/powerbank NOT counted (false).
+        detectHeadset = prefs.getBoolean("detect_headset", true)
+        countChargingAsViolation = prefs.getBoolean("count_charging_violation", false)
+
+        // Restore any in-progress penalty count (survives process death within a session,
+        // but is reset on exam submit and never restored across uninstall/reinstall).
+        penaltyCount = violationPrefs.getInt(KEY_PENALTY_COUNT, 0)
+
+        registerHardwareReceiver()
+
         setupFullscreen()
         setupWebView(url, useCustomUserAgent)
         setupToolbar()
@@ -82,6 +133,36 @@ class ExamActivity : AppCompatActivity() {
 
         // Start screen pinning (kiosk mode)
         startLockTask()
+    }
+
+    private fun registerHardwareReceiver() {
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_HEADSET_PLUG)
+            addAction(Intent.ACTION_POWER_CONNECTED)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(hardwareReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(hardwareReceiver, filter)
+        }
+    }
+
+    /** Increment and persist the violation count, then notify the user. */
+    private fun registerViolation(reason: String) {
+        penaltyCount++
+        violationPrefs.edit().putInt(KEY_PENALTY_COUNT, penaltyCount).apply()
+        Toast.makeText(
+            this,
+            "Pelanggaran: $reason (Total: $penaltyCount)",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    /** Clear all violation/penalty state. Called when the exam is submitted/ended. */
+    private fun resetViolations() {
+        penaltyCount = 0
+        violationPrefs.edit().clear().apply()
     }
 
     private fun setupFullscreen() {
@@ -267,10 +348,13 @@ class ExamActivity : AppCompatActivity() {
 
             AlertDialog.Builder(this)
                 .setTitle("Keluar Ujian")
-                .setMessage("Masukkan PIN untuk keluar dari ujian:")
+                .setMessage("Masukkan PIN untuk keluar dari ujian.\n(Pengawas dapat memakai kode pengawas bila PIN lupa.)")
                 .setView(editText)
                 .setPositiveButton("Keluar") { _, _ ->
-                    if (editText.text.toString() == exitPin) {
+                    val entered = editText.text.toString()
+                    // Accept the per-exam Exit PIN OR the supervisor master/recovery code.
+                    // The master code guarantees a proctor can never be permanently locked out.
+                    if (entered == exitPin || entered == BuildConfig.SUPERVISOR_MASTER_CODE) {
                         exitExam()
                     } else {
                         Toast.makeText(this, "PIN salah!", Toast.LENGTH_SHORT).show()
@@ -295,6 +379,9 @@ class ExamActivity : AppCompatActivity() {
 
     private fun exitExam() {
         isLocked = false
+        // Exam session has ended (submitted / left) -> clear violation state so it
+        // does NOT carry over to the next session.
+        resetViolations()
         try {
             stopLockTask()
         } catch (e: Exception) {
@@ -306,6 +393,7 @@ class ExamActivity : AppCompatActivity() {
     // Prevent back button
     override fun onBackPressed() {
         penaltyCount++
+        violationPrefs.edit().putInt(KEY_PENALTY_COUNT, penaltyCount).apply()
         Toast.makeText(
             this,
             "Tombol kembali dinonaktifkan selama ujian! (Peringatan: $penaltyCount)",
@@ -318,6 +406,7 @@ class ExamActivity : AppCompatActivity() {
         super.onPause()
         if (isLocked) {
             penaltyCount++
+            violationPrefs.edit().putInt(KEY_PENALTY_COUNT, penaltyCount).apply()
             // Bring back to foreground immediately
             val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -352,6 +441,11 @@ class ExamActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         handler.removeCallbacks(timeUpdateRunnable)
+        try {
+            unregisterReceiver(hardwareReceiver)
+        } catch (e: IllegalArgumentException) {
+            // Receiver was not registered
+        }
         binding.webView.apply {
             stopLoading()
             destroy()

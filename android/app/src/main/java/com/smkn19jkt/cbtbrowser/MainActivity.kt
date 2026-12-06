@@ -142,6 +142,11 @@ class MainActivity : AppCompatActivity() {
         val useCustomUserAgent = prefs.getBoolean("custom_user_agent", true)
         val exitPin = prefs.getString("exit_pin", "") ?: ""
 
+        // Fresh exam session -> start from a clean violation count so previous
+        // sessions never accumulate.
+        getSharedPreferences(ExamActivity.VIOLATION_PREFS, Context.MODE_PRIVATE)
+            .edit().clear().apply()
+
         val intent = Intent(this, ExamActivity::class.java).apply {
             putExtra(ExamActivity.EXTRA_URL, url)
             putExtra(ExamActivity.EXTRA_CUSTOM_USER_AGENT, useCustomUserAgent)

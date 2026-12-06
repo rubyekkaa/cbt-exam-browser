@@ -13,6 +13,21 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
+
+        // ---------------------------------------------------------------------
+        // Supervisor master / recovery code ("kode pengawas").
+        //
+        // This is a build-time fallback code that a supervisor/proctor can ALWAYS
+        // use in the exit dialog to leave an exam, even if the per-exam Exit PIN
+        // set in Settings has been forgotten. This guarantees the supervisor can
+        // never be permanently locked out.
+        //
+        // Change it here before building a release, or override it at build time:
+        //   KEY: SUPERVISOR_MASTER_CODE env var  ->  e.g. SUPERVISOR_MASTER_CODE=998877 ./gradlew assembleRelease
+        // Keep it secret and share it only with proctors.
+        // ---------------------------------------------------------------------
+        val supervisorMasterCode = System.getenv("SUPERVISOR_MASTER_CODE") ?: "112233"
+        buildConfigField("String", "SUPERVISOR_MASTER_CODE", "\"$supervisorMasterCode\"")
     }
 
     signingConfigs {
@@ -50,6 +65,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 
