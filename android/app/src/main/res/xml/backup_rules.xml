@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Aturan Android Auto Backup (API 23 ke bawah, via android:fullBackupContent).
+
+    Pertahanan berlapis: meski android:allowBackup sudah false, kita eksplisit
+    mengecualikan file penyimpanan pelanggaran/penalti (PenaltyManager -> SharedPreferences
+    "cbt_penalty.xml") agar status pelanggaran TIDAK pernah ikut ter-backup ke cloud dan
+    tidak "hidup kembali" (menumpuk) setelah uninstall/reinstall.
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="cbt_penalty.xml" />
+</full-backup-content>

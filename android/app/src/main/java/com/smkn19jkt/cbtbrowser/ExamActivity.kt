@@ -434,8 +434,10 @@ class ExamActivity : AppCompatActivity() {
     private fun onExamFinished() {
         if (examFinished) return
         examFinished = true
-        // Bersihkan sesi agar keluar setelah ini tidak dihitung pelanggaran.
-        penaltyManager.clearExamSession()
+        // Ujian sudah disubmit: RESET total status pelanggaran/penalti sehingga
+        // keluar/menutup aplikasi setelah ini TIDAK dihitung pelanggaran, dan
+        // hitungan pelanggaran tidak menumpuk ke sesi berikutnya.
+        penaltyManager.resetAll()
         Toast.makeText(
             this,
             "Ujian selesai. Tekan tombol Keluar (X) di pojok kanan untuk mengakhiri.",
@@ -471,7 +473,8 @@ class ExamActivity : AppCompatActivity() {
      * bunyikan alarm, dan paksa kembali ke foreground.
      */
     private fun handleForcedExit() {
-        if (legitimateExit || !isLocked) return
+        // Setelah ujian selesai (submit), keluar/menutup aplikasi bukan pelanggaran.
+        if (legitimateExit || !isLocked || examFinished) return
 
         val card = penaltyManager.registerForcedExit()
         if (card != PenaltyManager.CardType.NONE) {
@@ -495,7 +498,7 @@ class ExamActivity : AppCompatActivity() {
     // Deteksi keluar paksa (Home/Recent/overlay membuat activity ter-pause).
     override fun onPause() {
         super.onPause()
-        if (isLocked && !legitimateExit) {
+        if (isLocked && !legitimateExit && !examFinished) {
             handleForcedExit()
         }
     }
@@ -507,7 +510,8 @@ class ExamActivity : AppCompatActivity() {
         alarmController.stop()
 
         // Jika penalti menjadi aktif (akibat keluar paksa), alihkan ke layar penalti.
-        if (isLocked && penaltyManager.isPenaltyActive()) {
+        // Tidak berlaku bila ujian sudah selesai (submit) -> keluar bebas tanpa penalti.
+        if (isLocked && !examFinished && penaltyManager.isPenaltyActive()) {
             isLocked = false
             stopLockTaskSafely()
             startActivity(Intent(this, PenaltyActivity::class.java))
