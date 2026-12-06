@@ -49,6 +49,14 @@ class SettingsActivity : AppCompatActivity() {
         val enableKiosk = prefs.getBoolean("enable_kiosk", true)
         binding.switchKioskMode.isChecked = enableKiosk
 
+        // Violation-detection toggles.
+        // Default: headset = counted, charging/powerbank = NOT counted.
+        val detectHeadset = prefs.getBoolean("detect_headset", true)
+        binding.switchDetectHeadset.isChecked = detectHeadset
+
+        val countCharging = prefs.getBoolean("count_charging_violation", false)
+        binding.switchCountCharging.isChecked = countCharging
+
         val defaultUrl = prefs.getString("default_url", "") ?: ""
         binding.etDefaultUrl.setText(defaultUrl)
     }
@@ -63,8 +71,17 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, "Riwayat URL dihapus", Toast.LENGTH_SHORT).show()
         }
 
+        binding.btnResetViolations.setOnClickListener {
+            getSharedPreferences(ExamActivity.VIOLATION_PREFS, Context.MODE_PRIVATE)
+                .edit().clear().apply()
+            Toast.makeText(this, "Pelanggaran direset", Toast.LENGTH_SHORT).show()
+        }
+
         binding.btnResetSettings.setOnClickListener {
             prefs.edit().clear().apply()
+            // Also clear persisted violation state.
+            getSharedPreferences(ExamActivity.VIOLATION_PREFS, Context.MODE_PRIVATE)
+                .edit().clear().apply()
             loadSettings()
             Toast.makeText(this, "Pengaturan direset", Toast.LENGTH_SHORT).show()
         }
@@ -77,6 +94,8 @@ class SettingsActivity : AppCompatActivity() {
             putBoolean("block_screenshot", binding.switchBlockScreenshot.isChecked)
             putBoolean("block_back_button", binding.switchBlockBack.isChecked)
             putBoolean("enable_kiosk", binding.switchKioskMode.isChecked)
+            putBoolean("detect_headset", binding.switchDetectHeadset.isChecked)
+            putBoolean("count_charging_violation", binding.switchCountCharging.isChecked)
             putString("default_url", binding.etDefaultUrl.text.toString().trim())
             apply()
         }

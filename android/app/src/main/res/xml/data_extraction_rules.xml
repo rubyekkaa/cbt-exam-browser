@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android 12+ (API 31+) backup/transfer rules.
+
+    cloud-backup  = Google cloud auto-backup (survives uninstall/reinstall)
+    device-transfer = device-to-device copy
+
+    The violation/penalty store (cbt_violations.xml) is excluded from BOTH so a
+    reinstall always starts with a clean violation count and nothing accumulates.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="cbt_violations.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="cbt_violations.xml" />
+    </device-transfer>
+</data-extraction-rules>

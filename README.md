@@ -87,8 +87,31 @@ Tersedia di menu Pengaturan:
 - **Blokir Screenshot**: Mencegah siswa mengambil tangkapan layar
 - **Blokir Tombol Kembali**: Mencegah siswa keluar via tombol back
 - **Mode Kiosk**: Mengunci layar agar siswa tidak bisa buka app lain
+- **Hitung Headset sebagai Pelanggaran**: Toggle, default ON
+- **Hitung Charging/Powerbank sebagai Pelanggaran**: Toggle, **default OFF** (charging/powerbank tidak dihitung sebagai pelanggaran)
+- **Reset Pelanggaran**: Menghapus jumlah pelanggaran yang tersimpan
 - **Custom User Agent**: Gunakan user agent khusus "cbt-exam-browser"
 - **URL Default**: Set URL default yang otomatis terisi saat buka app
+
+## Kode Pengawas (Supervisor Master Code)
+
+Selain **PIN Keluar** yang diset per-ujian di Pengaturan, aplikasi punya **kode
+pengawas (master/recovery code)** bawaan build yang **selalu** bisa dipakai di
+dialog keluar ujian — sehingga pengawas tidak pernah terkunci permanen meski PIN
+lupa.
+
+- Lokasi: `android/app/build.gradle.kts` → `BuildConfig.SUPERVISOR_MASTER_CODE`.
+- Nilai default: `112233` (ganti sebelum rilis).
+- Override saat build: `SUPERVISOR_MASTER_CODE=998877 ./gradlew assembleRelease`.
+- PIN Keluar tetap dapat direset kapan saja lewat tombol **Reset Semua Pengaturan**.
+
+## Pelanggaran (Violations)
+
+- Jumlah pelanggaran disimpan terpisah di SharedPreferences `cbt_violations`.
+- **Direset otomatis** saat ujian dimulai (sesi baru) dan saat keluar/submit ujian.
+- **Dikecualikan dari Android Auto Backup** (`res/xml/backup_rules.xml` dan
+  `res/xml/data_extraction_rules.xml`) sehingga pelanggaran **tidak ikut** saat
+  uninstall/reinstall dan tidak menumpuk. `android:allowBackup` juga `false`.
 
 ## Struktur Project
 

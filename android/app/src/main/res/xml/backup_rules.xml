@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Android Auto Backup rules (API 23 and below use this via fullBackupContent).
+
+    Defense-in-depth: even if android:allowBackup is ever turned back on, the
+    violation/penalty store must NEVER be backed up to the cloud, otherwise
+    violations would "survive" an uninstall/reinstall and keep accumulating.
+
+    We exclude the dedicated violation SharedPreferences file (cbt_violations.xml).
+-->
+<full-backup-content>
+    <exclude domain="sharedpref" path="cbt_violations.xml" />
+</full-backup-content>
