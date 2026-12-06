@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Aturan backup/transfer Android 12+ (API 31+).
+
+    cloud-backup    = backup cloud Google (bisa bertahan setelah uninstall/reinstall)
+    device-transfer = penyalinan antar-perangkat
+
+    File penyimpanan pelanggaran/penalti (PenaltyManager -> "cbt_penalty.xml")
+    dikecualikan dari KEDUANYA sehingga reinstall selalu dimulai dengan status
+    pelanggaran bersih dan tidak menumpuk.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="cbt_penalty.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="cbt_penalty.xml" />
+    </device-transfer>
+</data-extraction-rules>

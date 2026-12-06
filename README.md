@@ -90,6 +90,43 @@ Tersedia di menu Pengaturan:
 - **Custom User Agent**: Gunakan user agent khusus "cbt-exam-browser"
 - **URL Default**: Set URL default yang otomatis terisi saat buka app
 
+## Keluar Darurat Pengawas (Supervisor Exit)
+
+Pengawas dapat mengeluarkan siswa dari mode ujian **tanpa menimbulkan penalti**:
+
+1. **Tahan (long-press) jam/timer** di toolbar atas selama **5 detik**
+   (`ExamConfig.EMERGENCY_HOLD_MS = 5000`).
+2. Muncul dialog, lalu masukkan **kode pengawas**: `191919`.
+3. Kode benar → keluar bersih, tidak ada penalti.
+
+Kode dan lama tahan diatur di
+`android/app/src/main/java/com/smkn19jkt/cbtbrowser/ExamConfig.kt`:
+
+```kotlin
+const val EMERGENCY_EXIT_CODE = "191919"   // ganti angka ini lalu build ulang
+const val EMERGENCY_HOLD_MS  = 5000L        // lama tahan jam (ms)
+```
+
+## Perilaku Pelanggaran (Penalti)
+
+- **Setelah SUBMIT (ujian selesai) tidak ada penalti.** Begitu WebView mencapai
+  halaman selesai/review (`ExamConfig.isExamFinishedUrl`, default pola
+  `/mod/quiz/review.php`), keluar atau menutup aplikasi **tidak** dihitung sebagai
+  pelanggaran.
+- **Status pelanggaran direset saat submit.** Pada titik submit, hitungan
+  pelanggaran dan status penalti (`PenaltyManager.resetAll()`) dibersihkan
+  sehingga tidak menumpuk ke sesi berikutnya.
+- **Headset dan powerbank/charging TIDAK dihitung pelanggaran.** Aplikasi tidak
+  memiliki (dan tidak menambahkan) deteksi headset maupun powerbank/charger.
+- **Pelanggaran tidak bertahan setelah uninstall/reinstall.** Selain
+  `android:allowBackup="false"`, file penyimpanan pelanggaran
+  (`PenaltyManager` → SharedPreferences `cbt_penalty.xml`) dikecualikan dari
+  Android Auto Backup via `res/xml/backup_rules.xml` dan
+  `res/xml/data_extraction_rules.xml` (cloud-backup & device-transfer), sehingga
+  reinstall selalu mulai dengan status bersih.
+- Reset manual oleh guru/admin tetap tersedia di menu Pengaturan
+  (tombol "Reset Penalti" → `PenaltyManager.resetAll()`).
+
 ## Struktur Project
 
 ```
